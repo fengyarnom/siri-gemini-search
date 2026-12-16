@@ -1,0 +1,23 @@
+{
+  "passed": 16,
+  "checks": [
+    "native endpoint, auth, search tool, timeout, policy and output budget",
+    "multi-turn roles and inline image conversion",
+    "sources and actual search marker; thoughts are excluded",
+    "no search metadata never claims search",
+    "source URLs filtered and deduplicated",
+    "HTTP errors do not echo credentials",
+    "non-JSON, blocked and truncated replies fail visibly",
+    "network failure doesn't leak a key or silently fall back",
+    "complete Surge bundle returns grounded answer as Siri SSE",
+    "Shadowrocket globals also use native search",
+    "follow-up retains conversation and native model roles",
+    "non-Gemini providers keep upstream route",
+    "drawing enabled keeps upstream route and function tool",
+    "visual intelligence keeps upstream route",
+    "native API error appears in Siri, no silent offline answer",
+    "unrecognized input passes through with no model call"
+  ],
+  "liveAPI": false,
+  "realDevice": false
+}
