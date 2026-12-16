@@ -2,7 +2,7 @@
 
 为 [siri-llm](https://github.com/githubdulong/Script/tree/master/BabyBackup/siri-llm) 1.6.2 的 Siri 普通问答增加 Gemini 原生 Google Search Grounding。
 
-**个人试用补丁，尚未使用真实 API 或真机验证。** 已通过 16 项离线检查，包括 Surge / Shadowrocket 环境模拟、多轮追问、API 错误和原功能旁路。脚本不包含 API 密钥。
+**v0.2.0：联网和绘图可同时启用，无需切换。** 当前版本已通过 20 项离线检查，包括 Surge / Shadowrocket 环境模拟、多轮追问、搜索与绘图工具共存、图片缓存和 API 错误。此版本尚未使用真实 API 或真机验证。脚本不包含 API 密钥。
 
 ## 安装
 
@@ -19,7 +19,7 @@ https://raw.githubusercontent.com/fengyarnom/siri-gemini-search/main/Siri.Gemini
 - 对话服务商选择**内置 Gemini**。
 - 模型填写 `gemini-4-hydrogen`。
 - 使用自己的 Google AI Studio 官方 API 密钥，仅在本机填写。
-- 绘图服务商选择**不画图**，并保存。
+- 需要画图时，选择你原来能用的绘图服务商和绘图模型并保存；联网仍然可用。不画图也可以正常搜索。
 - 最多等待可先设为 90 秒。
 
 本地保存的设置会覆盖模块默认值，所以导入后仍需确认。模块其余脚本沿用上游远程地址。
@@ -44,13 +44,23 @@ https://raw.githubusercontent.com/fengyarnom/siri-gemini-search/main/SiriLLM.req
 
 ## 范围和限制
 
-- 仅内置 Gemini 的 Siri 普通问答、且未配置绘图工具时使用搜索。
-- 写作工具、视觉智能、其他模型及开启绘图工具时保留上游处理。
+- 内置 Gemini 的 Siri 普通问答同时声明 Google 搜索和已配置的绘图函数；由模型按请求选择工具。
+- Google 的内置工具与函数调用组合为 Preview 功能，当前以 `gemini-4-hydrogen` 为目标；其他型号需要自行确认是否支持。
+- 绘图函数返回后直接交给原项目的图片生成和缓存流程，不额外把图片工具结果回传给对话模型。
+- 写作工具、视觉智能和其他对话服务商保留上游处理。
 - API 错误直接显示在 Siri 中，不会偷偷降级为普通回答。
 - 来源列表不等于逐句引用；链接能否点击取决于 Siri。
 - 尚未在 Siri 内渲染 Google Search Suggestions HTML 卡片。适配器保留该元数据，但原有 Siri 响应无法直接显示；对外作为正式产品发布前还需补齐展示并核对 Google 的展示要求。
 - 搜索可能产生额外费用，查看 Google AI Studio 用量和 [Google 官方搜索文档](https://aistudio.google.com/docs/google-search?generate-content=true)。
 - 续聊沿用原项目的本地缓存和过期机制。
+
+## 更新到 v0.2.0
+
+更新模块并重新下载请求脚本。模块中的请求脚本地址带 `?v=0.2.0`，用于区分旧版缓存。无需改 API 密钥；可以把绘图重新设为原来能用的服务商。
+
+## Siri 唤起方式
+
+当前脚本是在 Siri 已经选择千问入口并发出请求后才接手，不能在该环节更改系统的唤起词。自定义称呼需要另做快捷指令调用流程，不是简单重命名模块即可实现。
 
 ## 恢复原版
 

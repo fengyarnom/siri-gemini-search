@@ -1,5 +1,5 @@
 {
-  "passed": 16,
+  "passed": 20,
   "checks": [
     "native endpoint, auth, search tool, timeout, policy and output budget",
     "multi-turn roles and inline image conversion",
@@ -13,7 +13,11 @@
     "Shadowrocket globals also use native search",
     "follow-up retains conversation and native model roles",
     "non-Gemini providers keep upstream route",
-    "drawing enabled keeps upstream route and function tool",
+    "drawing enabled retains native Google Search and exposes drawing function",
+    "tool-only responses work without assistant text or thought leakage",
+    "undeclared drawing and unknown/malformed function calls are rejected",
+    "full drawing flow sends image prompt, caches bytes and returns Siri image events",
+    "third-party drawing provider can coexist with Gemini search",
     "visual intelligence keeps upstream route",
     "native API error appears in Siri, no silent offline answer",
     "unrecognized input passes through with no model call"

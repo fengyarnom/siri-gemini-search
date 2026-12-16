@@ -13,16 +13,16 @@ if (original.split(signature).length !== 2) throw new Error("找不到唯一的�
 const wrapper = `
 ${adapter.replace(/^export /gm, "")}
 async function z(cfg, messages, options = {}) {
-  // Only chat's default system path, with drawing disabled. Compose/vision
+  // Only chat's default system path. Compose/vision
   // explicitly provide their own system prompt and keep the upstream behavior.
-  if (cfg.provider !== "gemini" || options.system !== undefined || options.tools?.length) {
+  if (cfg.provider !== "gemini" || options.system !== undefined) {
     return zLegacy(cfg, messages, options);
   }
   const now = options.now ?? new Date();
-  const system = cfg.system + "\\n\\n" + lt(now) + "\\n涉及最新消息、天气、价格、赛事或其他有时效性的问题时，请使用 Google 搜索核实。未搜索时不要声称已经联网。";
+  const system = cfg.system + "\\n\\n" + lt(now) + "\\n你可以使用 Google 搜索核实有时效性的问题。涉及最新消息、天气、价格、赛事时请搜索；未搜索时不要声称已经联网。用户要求画图时调用 generate_image；单纯查询信息时只搜索和回答，不要画图。";
   return callGeminiSearch(cfg, messages, { ...options, system }, oe);
 }
 `;
 const patched = original.replace(signature, wrapper + signature.replace("function z(", "function zLegacy("));
 new vm.Script(patched, { filename: "SiriLLM.request.search.js" });
-await fs.writeFile(new URL("../SiriLLM.request.search.js", import.meta.url), "// Personal Gemini Search patch, based on siri-llm 1.6.2. See README.txt.\n" + patched);
+await fs.writeFile(new URL("../SiriLLM.request.search.js", import.meta.url), "// Personal Gemini Search + Drawing patch v0.2.0, based on siri-llm 1.6.2. See README.md.\n" + patched);

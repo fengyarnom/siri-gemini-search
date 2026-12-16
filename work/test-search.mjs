@@ -62,7 +62,8 @@ async function run({ values = {}, body = input("今天新闻"), headers = { "Use
   const client = {};
   for (const verb of ["get", "post", "put", "delete", "head", "options", "patch"]) client[verb] = (req, callback) => {
     calls.push(req);
-    callback(null, { status, headers: { "Content-Type": "application/json" } }, JSON.stringify(reply));
+    const payload = typeof reply === "function" ? reply(req, calls.length) : reply;
+    callback(null, { status, headers: { "Content-Type": "application/json" } }, JSON.stringify(payload));
   };
   const sandbox = {
     console: { log: (...args) => logs.push(args.join(" ")) }, setTimeout, clearTimeout,
@@ -105,10 +106,46 @@ await check("non-Gemini providers keep upstream route", async () => {
   const r = await run({ values: { Provider: "grok", GrokKey: "fake", GrokModel: "grok-test" }, reply: { choices: [{ message: { content: "original" } }] } });
   assert.equal(r.answer.content, "original"); assert.match(r.calls[0].url, /api.x.ai/);
 });
-await check("drawing enabled keeps upstream route and function tool", async () => {
-  const r = await run({ values: { ImageProvider: "gemini" }, reply: { choices: [{ message: { content: "drawing path" } }] } });
-  assert.match(r.calls[0].url, /openai\/chat\/completions$/);
-  assert.equal(JSON.parse(r.calls[0].body).tools[0].type, "function");
+await check("drawing enabled retains native Google Search and exposes drawing function", async () => {
+  const r = await run({ values: { ImageProvider: "gemini" } });
+  assert.match(r.calls[0].url, /models\/gemini-4-hydrogen:generateContent$/);
+  const request = JSON.parse(r.calls[0].body);
+  assert.equal(request.tools[1].functionDeclarations[0].name, "generate_image");
+  assert.equal(request.toolConfig.includeServerSideToolInvocations, true);
+  assert.deepEqual(request.tools[0], { google_search: {} });
+  assert.match(r.answer.content, /已联网搜索/);
+  assert.equal(r.calls.length, 1, "普通搜索不能触发绘图");
+});
+const drawingCall = { candidates: [{ finishReason: "STOP", content: { parts: [{ functionCall: { name: "generate_image", args: { prompt: "A cat", caption: "一只猫" } }, thoughtSignature: "fake-signature" }] } }] };
+await check("tool-only responses work without assistant text or thought leakage", () => {
+  const r = parseGeminiSearchResponse(response(drawingCall));
+  assert.equal(r.text, "");
+  assert.deepEqual(r.toolCalls, [{ name: "generate_image", arguments: { prompt: "A cat", caption: "一只猫" } }]);
+});
+await check("undeclared drawing and unknown/malformed function calls are rejected", async () => {
+  await assert.rejects(callGeminiSearch(cfg, messages, {}, async () => response(drawingCall)), /未启用/);
+  const bad = structuredClone(drawingCall);
+  bad.candidates[0].content.parts[0].functionCall.name = "run_shell";
+  assert.throws(() => parseGeminiSearchResponse(response(bad)), /不支持/);
+  bad.candidates[0].content.parts[0].functionCall = { name: "generate_image", args: { prompt: {} } };
+  assert.throws(() => parseGeminiSearchResponse(response(bad)), /格式无效/);
+});
+await check("full drawing flow sends image prompt, caches bytes and returns Siri image events", async () => {
+  // A valid tiny PNG fixture, not an image-generation API call.
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp1sAAAAASUVORK5CYII=";
+  const r = await run({ shadowrocket: true, values: { ImageProvider: "gemini", ImageModel: "image-test" }, reply: (req, n) => n === 1 ? drawingCall : { candidates: [{ content: { parts: [{ inlineData: { mimeType: "image/png", data: png } }] } }] } });
+  assert.equal(r.calls.length, 2);
+  assert.match(r.calls[1].url, /models\/image-test:generateContent$/);
+  assert.equal(JSON.parse(r.calls[1].body).contents[0].parts[0].text, "A cat");
+  assert.ok(r.frames.some(f => f.type.endsWith("image_generator_call.images[].added")));
+  assert.ok([...r.store.keys()].some(k => k.startsWith("SiriLLMImage_")));
+});
+await check("third-party drawing provider can coexist with Gemini search", async () => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jp1sAAAAASUVORK5CYII=";
+  const r = await run({ values: { ImageProvider: "relay", RelayURL: "https://images.example.com/v1", RelayKey: "fake-image-key", ImageModel: "img" }, reply: (req, n) => n === 1 ? drawingCall : { data: [{ b64_json: png }] } });
+  assert.equal(r.calls.length, 2);
+  assert.equal(r.calls[1].url, "https://images.example.com/v1/images/generations");
+  assert.ok(r.frames.some(f => f.type.endsWith("image_generator_call.images[].added")));
 });
 await check("visual intelligence keeps upstream route", async () => {
   const r = await run({ headers: { "User-Agent": "VisualIntelligence/1.0" }, reply: { choices: [{ message: { content: "vision" } }] } });
